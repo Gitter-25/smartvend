@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { check } from './store.js';
-import { sessionUser, tokenHash, verifyPassword } from './auth.js';
+import { hashPassword, sessionUser, tokenHash, verifyPassword } from './auth.js';
 import { handlerStore } from './handler-store.js';
 import { createCardHandler } from './shared/card-handler.js';
 import { createDeviceHandler } from './shared/device-handler.js';
@@ -112,6 +112,32 @@ export function createApp({ store, config, fetchImpl }) {
         secure: !!config.secureCookies,
       })
       .json({ ok: true });
+  });
+  const passwordLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Too many password attempts. Try again later.' },
+  });
+  // Require the current password and revoke every session after a change.
+  app.post('/api/password', admin, passwordLimit, async (req, res) => {
+    const { currentPassword, password, confirm } = req.body ?? {};
+    const user = store.get('SELECT * FROM admins WHERE id=?', req.admin.id);
+    if (!user || !(await verifyPassword(currentPassword, user.password_hash))) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+    check(typeof password === 'string' && password.length >= 12 && password.length <= 128,
+      'Use a password with 12–128 characters', 400);
+    check(password === confirm, 'Passwords do not match', 400);
+    const hash = await hashPassword(password);
+    store.atomic(() => {
+      check(store.run('UPDATE admins SET password_hash=? WHERE id=? AND password_hash=?',
+        hash, user.id, user.password_hash).changes === 1, 'Password changed; sign in again', 409);
+      store.run('DELETE FROM sessions WHERE admin_id=?', user.id);
+    });
+    res.clearCookie('smartvend_session', { path: '/api', httpOnly: true,
+      sameSite: 'strict', secure: !!config.secureCookies }).json({ ok: true });
   });
   app.get('/api/data', admin, (_req, res) => res.json(store.data()));
   app.get('/api/transactions', admin, (req, res) => res.json(store.transactions(req.query)));

@@ -11,6 +11,7 @@
     "server": "node --env-file-if-exists=.env.server server/index.js",
     "start": "node --env-file-if-exists=.env.server server/index.js",
     "setup": "node scripts/setup-local.js",
+    "reset-password": "node --env-file=.env.server scripts/reset-password.js",
     "backup": "node --env-file-if-exists=.env.server scripts/backup-local.js",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
