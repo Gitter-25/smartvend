@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { api } from '../lib/api';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../data/AuthContext';
 import Button from './Button';
@@ -16,6 +18,24 @@ const pages = [
 // Display the shared navigation and selected admin page.
 export default function AppLayout() {
   const auth = useAuth();
+  const [changing, setChanging] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+  const [busy, setBusy] = useState(false);
+  // Submit the password change and return to login after session revocation.
+  async function changePassword(event) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setBusy(true);
+    setPasswordError('');
+    try {
+      await api('/password', Object.fromEntries(data));
+      window.location.assign('/login');
+    } catch (error) {
+      setPasswordError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const { products, loading, error, loadData } = useData();
   return (
     <div className="layout">
@@ -73,6 +93,43 @@ export default function AppLayout() {
                 'QR payments use PayMongo test mode'}
           </span>
         </div>
+        {!auth.demoMode && (
+          <section className="card">
+            <Button onClick={() => setChanging(!changing)}>Change password</Button>
+            {changing && (
+              <form onSubmit={changePassword}>
+                <label>
+                  Current password
+                  <input
+                    name="currentPassword"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                  />
+                </label>
+                <label>
+                  New password
+                  <input
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={12}
+                    maxLength={128}
+                    required
+                  />
+                </label>
+                <label>
+                  Confirm password
+                  <input name="confirm" type="password" autoComplete="new-password" required />
+                </label>
+                <Button type="submit" disabled={busy}>
+                  Save password
+                </Button>
+                {passwordError && <p role="alert">{passwordError}</p>}
+              </form>
+            )}
+          </section>
+        )}
         {(error || auth.error) && (
           <div className="error-banner" role="alert">
             <span>
