@@ -4,6 +4,7 @@ import { useAuth } from '../data/AuthContext';
 import Button from '../components/Button';
 import Input from '../components/Input';
 import Icon from '../components/Icon';
+import { api } from '../lib/api';
 
 // Sign in an existing administrator using the local Express server.
 export default function Login() {
@@ -18,6 +19,21 @@ export default function Login() {
     const data = new FormData(event.currentTarget);
     try {
       await auth.signIn({ email: data.get('email').trim(), password: data.get('password') });
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  // Submit recovery credentials without an existing session.
+  async function resetPassword(event) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage('');
+    try {
+      await api('/reset-password', Object.fromEntries(new FormData(event.currentTarget)));
+      setShowRecovery(false);
+      setMessage('Password reset successfully. Sign in with your new password.');
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -66,36 +82,101 @@ export default function Login() {
         </section>
         <section className="login-form">
           <p className="eyebrow">ADMIN WORKSPACE</p>
-          <h2>Welcome back</h2>
-          <p>
-            {auth.demoMode
-              ? 'Explore a sample workspace. Sign-in is disabled in this preview.'
-              : 'Sign in to manage students, products, and payments.'}
-          </p>
-          <form onSubmit={signIn}>
-            <Input
-              label="Email address"
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="username"
-              required
-              placeholder="admin@example.com"
-            />
-            <Input
-              label="Password"
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              placeholder="Enter your password"
-            />
-            <Button type="submit" disabled={auth.demoMode || busy}>
-              {busy ? 'Signing in…' : 'Sign in'}
-              <Icon name="arrow" size={18} />
-            </Button>
-          </form>
+          {showRecovery ? (
+            <>
+              <h2>Reset your password</h2>
+              <p>Use your private recovery code to securely recover access.</p>
+              <form onSubmit={resetPassword}>
+                <Input label="Email address" id="reset-email" name="email" type="email" required />
+                <Input
+                  label="Recovery code"
+                  id="recovery-code"
+                  name="recoveryCode"
+                  type="password"
+                  autoComplete="off"
+                  required
+                />
+                <Input
+                  label="New password (12–128 characters)"
+                  id="new-password"
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={12}
+                  maxLength={128}
+                  required
+                />
+                <Input
+                  label="Confirm password"
+                  id="confirm-password"
+                  name="confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                />
+                <Button type="submit" disabled={busy}>
+                  {busy ? 'Resetting…' : 'Reset Password'}
+                </Button>
+                <Button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setShowRecovery(false);
+                    setMessage('');
+                  }}
+                >
+                  Back to Sign In
+                </Button>
+              </form>
+            </>
+          ) : (
+            <>
+              <h2>Welcome back</h2>
+              <p>
+                {auth.demoMode
+                  ? 'Explore a sample workspace. Sign-in is disabled in this preview.'
+                  : 'Sign in to manage students, products, and payments.'}
+              </p>
+              <form onSubmit={signIn}>
+                <Input
+                  label="Email address"
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  required
+                  placeholder="admin@example.com"
+                />
+                <Input
+                  label="Password"
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  placeholder="Enter your password"
+                />
+                <Button type="submit" disabled={auth.demoMode || busy}>
+                  {busy ? 'Signing in…' : 'Sign in'}
+                  <Icon name="arrow" size={18} />
+                </Button>
+              </form>
+              {!auth.demoMode && (
+                <form>
+                  <Button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      setShowRecovery(true);
+                      setMessage('');
+                    }}
+                  >
+                    Reset Password
+                  </Button>
+                </form>
+              )}
+            </>
+          )}
           {(message || auth.error) && (
             <p className="form-message" role="alert">
               {message || auth.error}
@@ -103,20 +184,6 @@ export default function Login() {
           )}
           {auth.session && !auth.admin && <Button onClick={auth.signOut}>Sign out</Button>}
           {auth.demoMode && <Link to="/dashboard">Open sample-data preview →</Link>}
-          {!auth.demoMode && (
-            <div>
-              <Button type="button" onClick={() => setShowRecovery(!showRecovery)}>
-                Reset Password
-              </Button>
-              {showRecovery && (
-                <p>
-                  Ask the local server operator to stop the backend, run{' '}
-                  <code>npm run reset-password</code> in the project terminal, and restart the
-                  backend after recovery.
-                </p>
-              )}
-            </div>
-          )}
           <p className="login-note">
             <Icon name="shield" size={17} />
             Administrator access only

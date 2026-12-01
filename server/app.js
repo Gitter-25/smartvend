@@ -1,7 +1,7 @@
 import express from 'express';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { resolve } from 'node:path';
 import { check } from './store.js';
 import { hashPassword, sessionUser, tokenHash, verifyPassword } from './auth.js';
@@ -155,6 +155,47 @@ export function createApp({ store, config, fetchImpl }) {
         secure: !!config.secureCookies,
       })
       .json({ ok: true });
+  });
+  // Verify the private operator recovery code before changing credentials.
+  app.post('/api/reset-password', passwordLimit, async (req, res) => {
+    const { email, recoveryCode, password, confirm } = req.body ?? {};
+    const code = config.recoveryCode;
+    if (!/^[0-9a-f]{64}$/i.test(code ?? '')) {
+      return res.status(503).json({ error: 'Password recovery is not configured' });
+    }
+    const user = store.get(
+      'SELECT * FROM admins WHERE email=?',
+      typeof email === 'string' ? email.trim().toLowerCase() : '',
+    );
+    if (
+      !user ||
+      typeof recoveryCode !== 'string' ||
+      recoveryCode.length !== 64 ||
+      !timingSafeEqual(Buffer.from(tokenHash(recoveryCode)), Buffer.from(tokenHash(code)))
+    ) {
+      return res.status(401).json({ error: 'Invalid email or recovery code' });
+    }
+    check(
+      typeof password === 'string' && password.length >= 12 && password.length <= 128,
+      'Use a password with 12–128 characters',
+      400,
+    );
+    check(password === confirm, 'Passwords do not match', 400);
+    const hash = await hashPassword(password);
+    store.atomic(() => {
+      check(
+        store.run(
+          'UPDATE admins SET password_hash=? WHERE id=? AND password_hash=?',
+          hash,
+          user.id,
+          user.password_hash,
+        ).changes === 1,
+        'Password changed; try again',
+        409,
+      );
+      store.run('DELETE FROM sessions WHERE admin_id=?', user.id);
+    });
+    res.json({ ok: true });
   });
   app.get('/api/data', admin, (_req, res) => res.json(store.data()));
   app.get('/api/transactions', admin, (req, res) => res.json(store.transactions(req.query)));

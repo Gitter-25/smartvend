@@ -21,6 +21,7 @@ async function fixture() {
     await hashPassword('Classroom-test-123'),
   );
   const config = {
+    recoveryCode: '4'.repeat(64),
     encryptionKey: '1'.repeat(64),
     lookupKey: '2'.repeat(64),
     deviceToken: '3'.repeat(64),
@@ -393,3 +394,33 @@ test(
     }
   },
 );
+
+test('Browser recovery validates code and revokes sessions', async () => {
+  const f = await fixture();
+  try {
+    await f.login();
+    const body = {
+      email: 'admin@example.test',
+      recoveryCode: f.config.recoveryCode,
+      password: 'New-classroom-password',
+      confirm: 'New-classroom-password',
+    };
+    assert.equal(
+      (await f.call('/reset-password', { ...body, recoveryCode: '0'.repeat(64) })).status,
+      401,
+    );
+    assert.equal((await f.call('/reset-password', { ...body, confirm: 'wrong' })).status, 400);
+    assert.equal((await f.call('/reset-password', body)).status, 200);
+    assert.equal((await f.call('/data')).status, 401);
+    assert.equal(
+      (await f.call('/login', { email: body.email, password: 'Classroom-test-123' })).status,
+      401,
+    );
+    assert.equal(
+      (await f.call('/login', { email: body.email, password: body.password })).status,
+      200,
+    );
+  } finally {
+    await f.close();
+  }
+});
