@@ -433,6 +433,24 @@ export function openStore(filename) {
       }
       const current = get('SELECT * FROM vend_jobs WHERE id=?', a.request_id);
       check(current && previous, 'Unknown dispense');
+      if (name === 'start_virtual_vend') {
+        if (current.state !== 'Authorized') {
+          return { state: current.state };
+        }
+        check(
+          previous.payment_method === 'Card wallet' ||
+            (previous.payment_method === 'QR test' &&
+              get('SELECT payment_id FROM qr_orders WHERE id=?', a.request_id)?.payment_id),
+          'Payment has not been verified',
+        );
+        run(
+          "UPDATE vend_jobs SET state='Dispensing',updated_at=?,resolution_note=? WHERE id=?",
+          now(),
+          'Virtual dispensing in progress',
+          a.request_id,
+        );
+        return { state: 'Dispensing' };
+      }
       if (name === 'start_vend') {
         if (current.state !== 'Authorized') {
           return { state: current.state, shouldDispense: false };

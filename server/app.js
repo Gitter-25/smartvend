@@ -308,6 +308,7 @@ export function createApp({ store, config, fetchImpl }) {
     res.json({
       busy,
       testMode: true,
+      virtualVending: !!config.virtualVending,
       products: store
         .all('SELECT id,name,price_cents,stock FROM products ORDER BY id')
         .map(({ price_cents, ...product }) => ({ ...product, price: price_cents / 100 })),
@@ -333,6 +334,26 @@ export function createApp({ store, config, fetchImpl }) {
     );
     return { status: response.status, body: await response.json() };
   }
+  // Single shared prototype screen: expose no card UID, student or wallet details.
+  app.get('/api/kiosk/card-status', kioskStatusLimit, (_req, res) => {
+    if (!config.virtualVending) return res.json(null);
+    const row = store.get(
+      `SELECT j.id,j.state,j.updated_at,t.product_name,t.amount_cents
+       FROM vend_jobs j JOIN transactions t ON t.id=j.id
+       WHERE t.payment_method='Card wallet'
+       AND (j.state IN ('Authorized','Dispensing') OR
+         (j.state='Completed' AND j.resolution_note='Virtual dispensing completed; no physical item released'))
+       ORDER BY j.updated_at DESC LIMIT 1`,
+    );
+    if (!row || Date.now() - Date.parse(row.updated_at) > 30000) return res.json(null);
+    res.json({
+      requestId: row.id,
+      state: row.state,
+      product: row.product_name,
+      amount: row.amount_cents / 100,
+      virtual: true,
+    });
+  });
   app.post('/api/kiosk/checkout', kioskCheckoutLimit, async (req, res) => {
     if (!config.paymongoSecret?.startsWith('sk_test_')) {
       return res.status(503).json({ error: 'Sandbox QR payments are not configured.' });
@@ -351,6 +372,7 @@ export function createApp({ store, config, fetchImpl }) {
             product: result.body.product,
             amount: result.body.amount,
             checkoutUrl: result.body.checkoutUrl,
+            virtual: !!config.virtualVending,
           }
         : result.body,
     );
@@ -373,13 +395,23 @@ export function createApp({ store, config, fetchImpl }) {
             product: result.body.product,
             amount: result.body.amount,
             checkoutUrl: result.body.checkoutUrl,
+            virtual: !!config.virtualVending,
           }
         : result.body,
     );
   });
 
   app.post('/api/card-management', admin, bridge(createCardHandler(shared), true));
-  app.post('/api/device-vending', bridge(createDeviceHandler(shared)));
+  app.post(
+    '/api/device-vending',
+    (req, res, next) => {
+      if (config.virtualVending && ['start', 'finish'].includes(req.body?.action)) {
+        return res.status(409).json({ error: 'Virtual vending is managed by the server.' });
+      }
+      next();
+    },
+    bridge(createDeviceHandler(shared)),
+  );
   const qr = createQrHandler({
     ...shared,
     secret: config.paymongoSecret,

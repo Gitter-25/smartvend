@@ -33,6 +33,7 @@ export default function Kiosk() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const dismissed = useRef(null);
 
   async function refreshCatalog() {
     try {
@@ -67,8 +68,35 @@ export default function Kiosk() {
     return () => clearInterval(interval);
   }, []);
 
+  // RFID orders arrive from the authenticated hardware API, not from the browser.
   useEffect(() => {
-    if (!order || terminalStates.includes(order.state)) return undefined;
+    if (!catalog?.virtualVending || (order && !order.card) || busy) return undefined;
+    let active = true;
+    async function refreshCard() {
+      try {
+        const next = await request('card-status');
+        if (
+          active &&
+          next &&
+          next.requestId !== dismissed.current &&
+          !sessionStorage.getItem(pendingKey)
+        ) {
+          setOrder({ ...next, card: true });
+        }
+      } catch (failure) {
+        if (active) setError(failure.message);
+      }
+    }
+    refreshCard();
+    const interval = setInterval(refreshCard, 2000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [catalog?.virtualVending, order?.requestId, busy]);
+
+  useEffect(() => {
+    if (!order || order.card || terminalStates.includes(order.state)) return undefined;
     const interval = setInterval(() => refreshOrder(order.requestId), 3500);
     return () => clearInterval(interval);
   }, [order?.requestId, order?.state]);
@@ -107,6 +135,7 @@ export default function Kiosk() {
 
   function reset() {
     if (order && !terminalStates.includes(order.state)) return;
+    if (order?.card) dismissed.current = order.requestId;
     sessionStorage.removeItem(pendingKey);
     setOrder(null);
     setQr('');
@@ -116,9 +145,15 @@ export default function Kiosk() {
 
   const messages = {
     AwaitingPayment: 'Scan this QR code with your phone and complete the test payment.',
-    Authorized: 'Payment verified. Waiting for the vending machine to start.',
-    Dispensing: 'Payment verified. Your product is being dispensed.',
-    Completed: 'Purchase complete. Please collect your product.',
+    Authorized: order?.virtual
+      ? 'Payment verified. Preparing virtual dispensing.'
+      : 'Payment verified. Waiting for the vending machine to start.',
+    Dispensing: order?.virtual
+      ? 'Simulating product dispensing…'
+      : 'Payment verified. Your product is being dispensed.',
+    Completed: order?.virtual
+      ? 'Purchase complete. Virtual dispensing successful. No physical item released.'
+      : 'Purchase complete. Please collect your product.',
     Cancelled: 'Checkout expired or was cancelled. No product was dispensed.',
     RefundPending: 'Dispensing needs inspection. Please ask an attendant for assistance.',
     Refunded: 'Refund confirmed. Please ask an attendant for assistance.',
@@ -131,12 +166,12 @@ export default function Kiosk() {
           <strong>SmartVend</strong>
           <span>SELF-SERVICE VENDING</span>
         </div>
-        <span className="kiosk-test">PAYMONGO SANDBOX · NO REAL MONEY</span>
+        <span className="kiosk-test">PAYMONGO SANDBOX · PROTOTYPE</span>
       </header>
       <main className="kiosk-main">
         {order ? (
           <section className="kiosk-order" aria-live="polite">
-            <p className="kiosk-eyebrow">YOUR CHECKOUT</p>
+            <p className="kiosk-eyebrow">{order.card ? 'RFID WALLET PURCHASE' : 'YOUR CHECKOUT'}</p>
             <h1>{order.product}</h1>
             <p className="kiosk-price">{money(order.amount)}</p>
             <p className="kiosk-message">{messages[order.state] || 'Checking purchase status…'}</p>
@@ -170,7 +205,9 @@ export default function Kiosk() {
             <div className="kiosk-intro">
               <p className="kiosk-eyebrow">WELCOME TO SMARTVEND</p>
               <h1>Choose your snack.</h1>
-              <p>Tap a product to generate a QR code and pay with your phone.</p>
+              <p>
+                Select a product to pay by QR, or use the prototype RFID reader and product buttons.
+              </p>
             </div>
             <div className="kiosk-products">
               {catalog?.products?.map((product) => (
