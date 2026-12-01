@@ -58,3 +58,7 @@ Provider references checked during implementation:
 - [Checkout resource](https://docs.paymongo.com/reference/checkout-session-resource)
 - [Webhook signatures](https://docs.paymongo.com/docs/developer-tools-webhook-setup-management)
 - [Refund resource](https://docs.paymongo.com/reference/refund-resource)
+
+## Automatic reconciliation
+
+With sandbox credentials configured, the backend checks bound pending QR orders at startup and every 10 seconds, even with the browser closed. Verified expired unpaid orders release stock once; verified paid orders are authorized. Network failures retain the pending order and retry. Unbound orders still require operator recovery. Active checkouts are not forcibly expired by this worker.
