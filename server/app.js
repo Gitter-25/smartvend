@@ -127,17 +127,34 @@ export function createApp({ store, config, fetchImpl }) {
     if (!user || !(await verifyPassword(currentPassword, user.password_hash))) {
       return res.status(401).json({ error: 'Current password is incorrect' });
     }
-    check(typeof password === 'string' && password.length >= 12 && password.length <= 128,
-      'Use a password with 12–128 characters', 400);
+    check(
+      typeof password === 'string' && password.length >= 12 && password.length <= 128,
+      'Use a password with 12–128 characters',
+      400,
+    );
     check(password === confirm, 'Passwords do not match', 400);
     const hash = await hashPassword(password);
     store.atomic(() => {
-      check(store.run('UPDATE admins SET password_hash=? WHERE id=? AND password_hash=?',
-        hash, user.id, user.password_hash).changes === 1, 'Password changed; sign in again', 409);
+      check(
+        store.run(
+          'UPDATE admins SET password_hash=? WHERE id=? AND password_hash=?',
+          hash,
+          user.id,
+          user.password_hash,
+        ).changes === 1,
+        'Password changed; sign in again',
+        409,
+      );
       store.run('DELETE FROM sessions WHERE admin_id=?', user.id);
     });
-    res.clearCookie('smartvend_session', { path: '/api', httpOnly: true,
-      sameSite: 'strict', secure: !!config.secureCookies }).json({ ok: true });
+    res
+      .clearCookie('smartvend_session', {
+        path: '/api',
+        httpOnly: true,
+        sameSite: 'strict',
+        secure: !!config.secureCookies,
+      })
+      .json({ ok: true });
   });
   app.get('/api/data', admin, (_req, res) => res.json(store.data()));
   app.get('/api/transactions', admin, (req, res) => res.json(store.transactions(req.query)));

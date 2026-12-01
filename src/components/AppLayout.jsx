@@ -98,10 +98,33 @@ export default function AppLayout() {
             <Button onClick={() => setChanging(!changing)}>Change password</Button>
             {changing && (
               <form onSubmit={changePassword}>
-                <label>Current password<input name="currentPassword" type="password" autoComplete="current-password" required /></label>
-                <label>New password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
-                <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" required /></label>
-                <Button type="submit" disabled={busy}>Save password</Button>
+                <label>
+                  Current password
+                  <input
+                    name="currentPassword"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                  />
+                </label>
+                <label>
+                  New password
+                  <input
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={12}
+                    maxLength={128}
+                    required
+                  />
+                </label>
+                <label>
+                  Confirm password
+                  <input name="confirm" type="password" autoComplete="new-password" required />
+                </label>
+                <Button type="submit" disabled={busy}>
+                  Save password
+                </Button>
                 {passwordError && <p role="alert">{passwordError}</p>}
               </form>
             )}

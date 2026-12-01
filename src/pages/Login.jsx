@@ -102,7 +102,12 @@ export default function Login() {
           )}
           {auth.session && !auth.admin && <Button onClick={auth.signOut}>Sign out</Button>}
           {auth.demoMode && <Link to="/dashboard">Open sample-data preview →</Link>}
-          {!auth.demoMode && <p>Forgot your password? Ask the local server operator to run the password recovery command.</p>}
+          {!auth.demoMode && (
+            <p>
+              Forgot your password? Ask the local server operator to run the password recovery
+              command.
+            </p>
+          )}
           <p className="login-note">
             <Icon name="shield" size={17} />
             Administrator access only
