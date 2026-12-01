@@ -19,6 +19,7 @@ const app = createApp({
   store,
   config: {
     virtualVending,
+    recoveryCode: env.ADMIN_RECOVERY_CODE,
     encryptionKey: keys[0],
     lookupKey: keys[1],
     deviceToken: keys[2],
