@@ -402,12 +402,16 @@ export function createApp({ store, config, fetchImpl }) {
   });
 
   app.post('/api/card-management', admin, bridge(createCardHandler(shared), true));
-  app.post('/api/device-vending', (req, res, next) => {
-    if (config.virtualVending && ['start', 'finish'].includes(req.body?.action)) {
-      return res.status(409).json({ error: 'Virtual vending is managed by the server.' });
-    }
-    next();
-  }, bridge(createDeviceHandler(shared)));
+  app.post(
+    '/api/device-vending',
+    (req, res, next) => {
+      if (config.virtualVending && ['start', 'finish'].includes(req.body?.action)) {
+        return res.status(409).json({ error: 'Virtual vending is managed by the server.' });
+      }
+      next();
+    },
+    bridge(createDeviceHandler(shared)),
+  );
   const qr = createQrHandler({
     ...shared,
     secret: config.paymongoSecret,
