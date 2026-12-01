@@ -95,7 +95,7 @@ export default function AppLayout() {
         </div>
         {!auth.demoMode && (
           <section className="card">
-            <Button onClick={() => setChanging(!changing)}>Change password</Button>
+            <Button onClick={() => setChanging(!changing)}>Reset Password</Button>
             {changing && (
               <form onSubmit={changePassword}>
                 <label>
@@ -124,6 +124,9 @@ export default function AppLayout() {
                 </label>
                 <Button type="submit" disabled={busy}>
                   Save password
+                </Button>
+                <Button type="button" disabled={busy} onClick={() => setChanging(false)}>
+                  Cancel
                 </Button>
                 {passwordError && <p role="alert">{passwordError}</p>}
               </form>
