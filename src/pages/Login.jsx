@@ -10,6 +10,7 @@ export default function Login() {
   const auth = useAuth();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showRecovery, setShowRecovery] = useState(false);
   async function signIn(event) {
     event.preventDefault();
     setBusy(true);
@@ -103,10 +104,18 @@ export default function Login() {
           {auth.session && !auth.admin && <Button onClick={auth.signOut}>Sign out</Button>}
           {auth.demoMode && <Link to="/dashboard">Open sample-data preview →</Link>}
           {!auth.demoMode && (
-            <p>
-              Forgot your password? Ask the local server operator to run the password recovery
-              command.
-            </p>
+            <div>
+              <Button type="button" onClick={() => setShowRecovery(!showRecovery)}>
+                Reset Password
+              </Button>
+              {showRecovery && (
+                <p>
+                  Ask the local server operator to stop the backend, run{' '}
+                  <code>npm run reset-password</code> in the project terminal, and restart the
+                  backend after recovery.
+                </p>
+              )}
+            </div>
           )}
           <p className="login-note">
             <Icon name="shield" size={17} />
