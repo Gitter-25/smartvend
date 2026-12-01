@@ -1,5 +1,6 @@
 import { openStore } from './store.js';
 import { createApp } from './app.js';
+import { startQrReconciliation } from './qr-reconciliation.js';
 import { advanceVirtualVending } from './virtual-vending.js';
 const env = process.env;
 const keys = [env.CARD_ENCRYPTION_KEY, env.CARD_LOOKUP_KEY, env.DEVICE_TOKEN];
@@ -42,11 +43,19 @@ const worker = virtualVending
       }
     }, 1000)
   : null;
+// Reconcile saved sandbox checkouts even when no browser is polling.
+const stopQr = env.PAYMONGO_TEST_SECRET_KEY?.startsWith('sk_test_')
+  ? startQrReconciliation({
+      store,
+      config: { paymongoSecret: env.PAYMONGO_TEST_SECRET_KEY, deviceToken: keys[2] },
+    })
+  : async () => {};
 // Close the database only after in-flight requests have finished.
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     clearInterval(worker);
-    server.close(() => {
+    server.close(async () => {
+      await stopQr();
       store.close();
       process.exit(0);
     });

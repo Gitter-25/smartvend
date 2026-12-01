@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openStore, cents } from '../server/store.js';
 import { createApp } from '../server/app.js';
+import { reconcileQrOrders } from '../server/qr-reconciliation.js';
 import { hashPassword } from '../server/auth.js';
 
 // Run a real HTTP server and SQLite file with synthetic provider replies.
@@ -133,6 +134,10 @@ async function fixture() {
       providerPaid = true;
     },
     creates: () => creates,
+    expire: () => {
+      providerExpired = true;
+    },
+    reconcile: () => reconcileQrOrders({ store, config, fetchImpl }),
   };
 }
 
@@ -420,6 +425,29 @@ test('Browser recovery validates code and revokes sessions', async () => {
       (await f.call('/login', { email: body.email, password: body.password })).status,
       200,
     );
+  } finally {
+    await f.close();
+  }
+});
+
+test('Background QR reconciliation releases verified expired stock once', async () => {
+  const f = await fixture();
+  try {
+    await f.login();
+    await f.call('/products/1', { name: 'Water', price: 20, stock: 2, version: 0 });
+    const id = randomUUID();
+    assert.equal(
+      (await f.call('/qr-payments', { action: 'create', requestId: id, slot: 1 })).status,
+      200,
+    );
+    await f.reconcile();
+    assert.equal(f.store.qrOrder(id).state, 'AwaitingPayment');
+    assert.equal(f.store.data().products[0].stock, 1);
+    f.expire();
+    await f.reconcile();
+    await f.reconcile();
+    assert.equal(f.store.qrOrder(id).state, 'Cancelled');
+    assert.equal(f.store.data().products[0].stock, 2);
   } finally {
     await f.close();
   }
