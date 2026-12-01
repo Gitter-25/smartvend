@@ -1,5 +1,6 @@
 import { openStore } from './store.js';
 import { createApp } from './app.js';
+import { advanceVirtualVending } from './virtual-vending.js';
 const env = process.env;
 const keys = [env.CARD_ENCRYPTION_KEY, env.CARD_LOOKUP_KEY, env.DEVICE_TOKEN];
 if (
@@ -13,9 +14,11 @@ if (!store.get('SELECT id FROM admins LIMIT 1')) {
   store.close();
   throw new Error('Run npm run setup to create an administrator.');
 }
+const virtualVending = env.VIRTUAL_VENDING === 'true';
 const app = createApp({
   store,
   config: {
+    virtualVending,
     encryptionKey: keys[0],
     lookupKey: keys[1],
     deviceToken: keys[2],
@@ -28,12 +31,23 @@ const app = createApp({
 const server = app.listen(Number(env.PORT ?? 3001), env.HOST ?? '127.0.0.1', () =>
   console.log('SmartVend API ready on port ' + (env.PORT ?? 3001)),
 );
+// Only explicit prototype mode runs the virtual worker.
+const worker = virtualVending
+  ? setInterval(() => {
+      try {
+        advanceVirtualVending(store);
+      } catch (error) {
+        console.error('Virtual vending worker failed:', error.message);
+      }
+    }, 1000)
+  : null;
 // Close the database only after in-flight requests have finished.
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () =>
+  process.on(signal, () => {
+    clearInterval(worker);
     server.close(() => {
       store.close();
       process.exit(0);
-    }),
-  );
+    });
+  });
 }
