@@ -91,7 +91,17 @@ export function createCardHandler({ db, encryptionKey, lookupKey }) {
           .select('id')
           .single();
         if (result.error?.code === '23505') {
-          return reply(409, { error: 'This student or card is already enrolled.' });
+          const existing = await db
+            .from('cards')
+            .select('student_id')
+            .eq('identifier_lookup', lookup)
+            .maybeSingle();
+          return reply(409, {
+            error:
+              existing.data && existing.data.student_id !== input.studentId
+                ? 'This RFID card is already assigned to another student.'
+                : 'This student or card is already enrolled.',
+          });
         }
         if (result.error?.code === '23503') {
           return reply(404, { error: 'Student not found.' });

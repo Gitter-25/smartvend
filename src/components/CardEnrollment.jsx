@@ -10,7 +10,7 @@ export default function CardEnrollment() {
   const [selected, setSelected] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const student = students.find((row) => row.id === (selected || students[0]?.id));
+  const student = students.find((row) => row.id === selected) ?? students[0];
 
   // Send a typed UID for the software demo; the reader will provide it in Phase 7.
   async function submitCard(event) {
