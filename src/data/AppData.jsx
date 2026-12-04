@@ -78,6 +78,17 @@ export function DataProvider({ children }) {
     await loadData();
   }
 
+  // Edit identity fields only; deletion eligibility is checked by the server.
+  async function editStudent(id, student) {
+    await api(`/students/${id}/edit`, student);
+    await loadData();
+  }
+
+  async function deleteStudent(id) {
+    await api(`/students/${id}/delete`, {});
+    await loadData();
+  }
+
   // Change only the card's enabled state; balances are never edited here.
   async function toggleCard(student) {
     if (demoMode) {
@@ -157,6 +168,8 @@ export function DataProvider({ children }) {
         error,
         loadData,
         addStudent,
+        editStudent,
+        deleteStudent,
         toggleCard,
         saveProduct,
         manageCard,

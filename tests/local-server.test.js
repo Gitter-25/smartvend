@@ -452,3 +452,31 @@ test('Background QR reconciliation releases verified expired stock once', async 
     await f.close();
   }
 });
+
+test('Student editing and safe deletion preserve wallet history', async () => {
+  const f = await fixture();
+  try {
+    await f.login();
+    const a = (await f.call('/students', { name: 'First', number: 'EDIT1' })).data.id;
+    const b = (await f.call('/students', { name: 'Second', number: 'EDIT2' })).data.id;
+    assert.equal(
+      (await f.call(`/students/${a}/edit`, { name: 'Updated', number: 'EDIT3' })).status,
+      200,
+    );
+    assert.equal(f.store.get('SELECT name FROM students WHERE id=?', a).name, 'Updated');
+    assert.equal(
+      (await f.call(`/students/${a}/edit`, { name: 'Updated', number: 'EDIT2' })).status,
+      409,
+    );
+    assert.equal(
+      (await f.call('/topups', { student: a, amount: 10, request_id: randomUUID() })).status,
+      200,
+    );
+    assert.equal((await f.call(`/students/${a}/delete`, {})).status, 409);
+    assert.equal((await f.call(`/students/${b}/delete`, {})).status, 200);
+    assert.equal(f.store.data().students.length, 1);
+    assert.equal(f.store.data().students[0].balance, 10);
+  } finally {
+    await f.close();
+  }
+});

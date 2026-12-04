@@ -277,6 +277,33 @@ export function openStore(filename) {
         );
         return id;
       }
+      // Preserve financial records and card ownership when editing or deleting students.
+      if (name === 'edit_student' || name === 'delete_student') {
+        const student = get('SELECT * FROM students WHERE id=?', a.id);
+        check(student, 'Student not found', 404);
+        if (name === 'edit_student') {
+          const number = text(a.student_number, 40).toUpperCase();
+          check(
+            !get('SELECT id FROM students WHERE number=? AND id<>?', number, a.id),
+            'Student number is already registered',
+          );
+          run(
+            'UPDATE students SET name=?,number=? WHERE id=?',
+            text(a.student_name, 80),
+            number,
+            a.id,
+          );
+        } else {
+          check(student.balance_cents === 0, 'Student wallet must have a zero balance');
+          check(
+            !get('SELECT id FROM transactions WHERE student_id=?', a.id),
+            'Student has transaction history and cannot be deleted',
+          );
+          run('DELETE FROM cards WHERE student_id=?', a.id);
+          run('DELETE FROM students WHERE id=?', a.id);
+        }
+        return null;
+      }
       if (name === 'save_slot') {
         check(
           [1, 2].includes(a.slot) && Number.isSafeInteger(a.expected_version),

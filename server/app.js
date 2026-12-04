@@ -210,6 +210,18 @@ export function createApp({ store, config, fetchImpl }) {
       }),
     }),
   );
+  app.post('/api/students/:id/edit', admin, (req, res) => {
+    store.operation('edit_student', {
+      id: req.params.id,
+      student_name: req.body.name,
+      student_number: req.body.number,
+    });
+    res.json({ ok: true });
+  });
+  app.post('/api/students/:id/delete', admin, (req, res) => {
+    store.operation('delete_student', { id: req.params.id });
+    res.json({ ok: true });
+  });
   app.post('/api/cards/:id', admin, (req, res) => {
     check(typeof req.body.active === 'boolean', 'Select an active state', 400);
     check(

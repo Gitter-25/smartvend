@@ -11,7 +11,8 @@ import StatusBadge from '../components/StatusBadge';
 
 // Register students, manage card status, and show the wallet credit form.
 export default function Students() {
-  const { students, addStudent, toggleCard: persistCard } = useData();
+  const { students, addStudent, editStudent, deleteStudent, toggleCard: persistCard } = useData();
+  const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -36,6 +37,37 @@ export default function Students() {
       setMessage('Student registered with a zero-balance wallet.');
     } catch (error) {
       setMessage(error.code === '23505' ? 'Student number is already registered.' : error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Save identity changes without modifying the wallet or RFID card.
+  async function saveStudent(event) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setBusy(true);
+    try {
+      await editStudent(editing.id, { name: data.get('name'), number: data.get('number') });
+      setEditing(null);
+      setMessage('Student updated.');
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Confirm deletion and let the backend protect financial history.
+  async function removeStudent(student) {
+    if (!window.confirm(`Delete ${student.name} and their enrolled card?`)) return;
+    setBusy(true);
+    try {
+      await deleteStudent(student.id);
+      if (editing?.id === student.id) setEditing(null);
+      setMessage('Student deleted.');
+    } catch (error) {
+      setMessage(error.message);
     } finally {
       setBusy(false);
     }
@@ -95,6 +127,27 @@ export default function Students() {
             <p>Register a fictional student above to begin the classroom demonstration.</p>
           </div>
         )}
+        {editing && (
+          <form key={editing.id} onSubmit={saveStudent}>
+            <label>
+              Student name
+              <input name="name" defaultValue={editing.name} required maxLength={80} />
+            </label>
+            <label>
+              Student number
+              <input name="number" defaultValue={editing.number} required maxLength={40} />
+            </label>
+            <div className="actions">
+              <Button type="submit" disabled={busy}>
+                Save changes
+              </Button>
+              <Button className="secondary" disabled={busy} onClick={() => setEditing(null)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )}
+        <p role="status">{message}</p>
         <div className="table-wrap">
           <table>
             <thead>
@@ -129,6 +182,25 @@ export default function Students() {
                     >
                       {item.active ? 'Disable' : 'Enable'} card for {item.name}
                     </Button>
+                    <div className="actions">
+                      <Button
+                        className="secondary"
+                        disabled={busy || demoMode}
+                        onClick={() => {
+                          setEditing(item);
+                          setMessage('');
+                        }}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        className="secondary"
+                        disabled={busy || demoMode}
+                        onClick={() => removeStudent(item)}
+                      >
+                        Delete
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
