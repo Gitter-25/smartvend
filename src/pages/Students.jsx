@@ -60,6 +60,12 @@ export default function Students() {
 
   // Confirm deletion and let the backend protect financial history.
   async function removeStudent(student) {
+    if (student.balance > 0) {
+      setMessage(
+        `Cannot delete ${student.name}: their wallet still has a balance of ${pesos(student.balance)}.`,
+      );
+      return;
+    }
     if (!window.confirm(`Delete ${student.name} and their enrolled card?`)) return;
     setBusy(true);
     try {
