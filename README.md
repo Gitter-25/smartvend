@@ -24,7 +24,7 @@ Open the Vite URL (normally http://localhost:5173) and sign in with the administ
 
 For a single-server demonstration, run `npm run build`, then `npm start`, and open http://localhost:3001.
 
-See [project phases](docs/PROJECT_PHASES.md), [hardware assembly guide](docs/HARDWARE_ASSEMBLY_GUIDE.md), [local setup](docs/SETUP.md), [database design](docs/DATABASE.md), [QR sandbox payments](docs/QR_PAYMENTS.md), [device protocol](docs/DEVICE.md), [hardware/Shopee shortlist](docs/HARDWARE.md), and [software presentation walkthrough](docs/PRESENTATION.md).
+See [software testing report](docs/SOFTWARE_TESTING.md), [project phases](docs/PROJECT_PHASES.md), [hardware assembly guide](docs/HARDWARE_ASSEMBLY_GUIDE.md), [local setup](docs/SETUP.md), [database design](docs/DATABASE.md), [QR sandbox payments](docs/QR_PAYMENTS.md), [device protocol](docs/DEVICE.md), [hardware/Shopee shortlist](docs/HARDWARE.md), and [software presentation walkthrough](docs/PRESENTATION.md).
 
 ## What is retained
 
@@ -57,14 +57,14 @@ npm run build
 
 Tests include real Express HTTP requests, SQLite persistence/rollback, authentication, encrypted cards, money/stock retries, QR settlement, and signed webhook verification with synthetic provider responses. GitHub Actions checks formatting, runs tests, and builds the production app on Node 24.
 
-Actual PayMongo account configuration, public HTTPS/webhook delivery, ESP32 firmware, mechanical assembly, and sensor testing remain to be completed. The local computer must stay running for vending. RFID can operate on a reachable local backend without external payments; PayMongo testing requires internet access.
+Local sandbox checkout and virtual dispensing have passed manual testing. Public HTTPS/webhook delivery, ESP32 firmware and physical RFID/button testing remain pending. The planned firmware uses Thonny and MicroPython; direct wiring without a breadboard is preferred where connectors permit. The local computer must stay running for vending. RFID can operate on a reachable local backend without external payments; PayMongo testing requires internet access.
 
 ## Customer kiosk (sandbox)
 
-Open `http://localhost:5173/kiosk` on the vending machine's touch-screen browser.
+Open `http://localhost:5173/kiosk` on the laptop browser.
 This public page is separate from the admin login. It displays only the two product
 slots, creates a PayMongo **test-only** checkout, displays a scannable QR code,
-and polls the backend for verified payment and physical vending state.
+and polls the backend for verified payment and virtual vending state.
 
 Configure `PAYMONGO_TEST_SECRET_KEY` in `.env.server` before testing.
 The customer page never receives administrator sessions or the ESP32 device token.

@@ -1,10 +1,12 @@
 # Simplified prototype assembly
 
-No hardware has been purchased or tested. Use USB-powered low-voltage electronics only.
+The required components except the optional breadboard are reported available; none has been physically tested. Use USB-powered low-voltage electronics only.
 
 ## 1. Prepare the components
 
-Use the [hardware shortlist](HARDWARE.md). Confirm the exact ESP32-S3 board and PN532 breakout pinouts. Disconnect USB before wiring.
+Use the [hardware shortlist](HARDWARE.md). Confirm the exact ESP32-S3 board and PN532 breakout pinouts. Disconnect USB before wiring. Prefer direct Dupont connections where headers and terminals fit securely; use a suitable ground splitter if necessary.
+
+Before connecting peripherals, install [Thonny](https://thonny.org/), identify the board and USB port, install any required USB driver, and flash compatible [MicroPython firmware](https://micropython.org/download/). Test the REPL, a simple program and Wi-Fi first. Select firmware for the exact board and verify a compatible PN532 driver and TLS support before integration.
 
 ## 2. Connect the RFID reader
 
