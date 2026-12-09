@@ -480,3 +480,54 @@ test('Student editing and safe deletion preserve wallet history', async () => {
     await f.close();
   }
 });
+
+test('Machine status reports missing, recent, stale and invalid device contact', async () => {
+  const f = await fixture();
+  try {
+    assert.equal((await f.call('/machine')).status, 401);
+    await f.login();
+    const initial = (await f.call('/machine')).data;
+    assert.equal(initial.connection_status, 'not_connected');
+    assert.equal(initial.contact_age_ms, null);
+    assert.equal(initial.offline_timeout_ms, 90000);
+    assert.deepEqual(initial.jobs, []);
+
+    const heartbeat = await f.call(
+      '/device-vending',
+      { action: 'heartbeat' },
+      { Authorization: `Bearer ${f.config.deviceToken}` },
+    );
+    assert.equal(heartbeat.status, 200);
+    const online = (await f.call('/machine')).data;
+    assert.equal(online.connection_status, 'online');
+    assert.ok(online.contact_age_ms >= 0 && online.contact_age_ms < 90000);
+
+    const stale = new Date(Date.now() - 90000).toISOString();
+    f.store.run('UPDATE machine SET last_seen=? WHERE id=1', stale);
+    const offline = (await f.call('/machine')).data;
+    assert.equal(offline.connection_status, 'offline');
+    assert.equal(offline.last_seen, stale);
+    assert.ok(offline.contact_age_ms >= 90000);
+
+    for (const timestamp of ['invalid', new Date(Date.now() + 60000).toISOString()]) {
+      f.store.run('UPDATE machine SET last_seen=? WHERE id=1', timestamp);
+      const unknown = (await f.call('/machine')).data;
+      assert.equal(unknown.connection_status, 'unknown');
+      assert.equal(unknown.contact_age_ms, null);
+    }
+
+    assert.equal(
+      (
+        await f.call(
+          '/device-vending',
+          { action: 'heartbeat' },
+          { Authorization: `Bearer ${f.config.deviceToken}` },
+        )
+      ).status,
+      200,
+    );
+    assert.equal((await f.call('/machine')).data.connection_status, 'online');
+  } finally {
+    await f.close();
+  }
+});
