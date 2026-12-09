@@ -7,7 +7,7 @@ import { check } from './store.js';
 import { hashPassword, sessionUser, tokenHash, verifyPassword } from './auth.js';
 import { handlerStore } from './handler-store.js';
 import { createCardHandler } from './shared/card-handler.js';
-import { createDeviceHandler } from './shared/device-handler.js';
+import { createDeviceHandler, sameToken } from './shared/device-handler.js';
 import { createQrHandler } from './shared/qr-handler.js';
 
 // Parse only our opaque session cookie, without logging any credential.
@@ -406,6 +406,8 @@ export function createApp({ store, config, fetchImpl }) {
     );
     return { status: response.status, body: await response.json() };
   }
+  // Ephemeral display hints only; never use them to authorize a purchase.
+  let cardSession = null;
   // Single shared prototype screen: expose no card UID, student or wallet details.
   app.get('/api/kiosk/card-status', kioskStatusLimit, (_req, res) => {
     if (!config.virtualVending) return res.json(null);
@@ -417,6 +419,14 @@ export function createApp({ store, config, fetchImpl }) {
          (j.state='Completed' AND j.resolution_note='Virtual dispensing completed; no physical item released'))
        ORDER BY j.updated_at DESC LIMIT 1`,
     );
+    if (
+      cardSession &&
+      (!row || Date.parse(row.updated_at) < cardSession.updatedAt)
+    ) {
+      return res.json(
+        Date.now() < cardSession.expiresAt ? { session: cardSession.stage } : null,
+      );
+    }
     if (!row || Date.now() - Date.parse(row.updated_at) > 30000) return res.json(null);
     res.json({
       requestId: row.id,
@@ -481,6 +491,28 @@ export function createApp({ store, config, fetchImpl }) {
         return res.status(409).json({ error: 'Virtual vending is managed by the server.' });
       }
       next();
+    },
+    async (req, res, next) => {
+      if (req.body?.action !== 'session') return next();
+      const token = req.headers.authorization?.match(/^Bearer ([0-9a-f]{64})$/i)?.[1];
+      if (
+        !/^[0-9a-f]{64}$/i.test(config.deviceToken ?? '') ||
+        !token ||
+        !(await sameToken(token, config.deviceToken))
+      ) {
+        return res.status(401).json({ error: 'Invalid device credentials' });
+      }
+      const stage = req.body.stage;
+      if (!['detected', 'selected', 'cancelled', 'rejected'].includes(stage)) {
+        return res.status(400).json({ error: 'Invalid session stage' });
+      }
+      const now = Date.now();
+      cardSession = {
+        stage,
+        updatedAt: now,
+        expiresAt: now + (['detected', 'selected'].includes(stage) ? 35000 : 5000),
+      };
+      res.json({ ok: true });
     },
     bridge(createDeviceHandler(shared)),
   );
