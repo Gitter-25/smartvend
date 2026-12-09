@@ -1,0 +1,5 @@
+secrets.py
+network_settings.py
+ca.der
+pending_purchase.json
+__pycache__/

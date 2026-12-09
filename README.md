@@ -57,7 +57,7 @@ npm run build
 
 Tests include real Express HTTP requests, SQLite persistence/rollback, authentication, encrypted cards, money/stock retries, QR settlement, and signed webhook verification with synthetic provider responses. GitHub Actions checks formatting, runs tests, and builds the production app on Node 24.
 
-Local sandbox checkout and virtual dispensing have passed manual testing. Public HTTPS/webhook delivery, ESP32 firmware and physical RFID/button testing remain pending. The planned firmware uses Thonny and MicroPython; direct wiring without a breadboard is preferred where connectors permit. The local computer must stay running for vending. RFID can operate on a reachable local backend without external payments; PayMongo testing requires internet access.
+Local sandbox checkout, virtual dispensing, ESP32 RFID/button operation and kiosk notifications have passed user-reported manual testing. Public HTTPS/webhook delivery and physical dispensing are outside the verified prototype scope. See [firmware setup](firmware/README.md) and [presentation startup](docs/PRESENTATION_SETUP.md). The local computer must stay running for vending. RFID can operate on a reachable local backend without external payments; PayMongo testing requires internet access.
 
 ## Customer kiosk (sandbox)
 
