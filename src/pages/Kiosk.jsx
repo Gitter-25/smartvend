@@ -32,6 +32,7 @@ export default function Kiosk() {
   const [qr, setQr] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [cardSession, setCardSession] = useState(null);
   const pending = useRef(false);
   const dismissed = useRef(null);
 
@@ -75,16 +76,20 @@ export default function Kiosk() {
     async function refreshCard() {
       try {
         const next = await request('card-status');
+        if (!active) return;
+        setCardSession(next?.session ?? null);
         if (
-          active &&
-          next &&
+          next?.requestId &&
           next.requestId !== dismissed.current &&
           !sessionStorage.getItem(pendingKey)
         ) {
           setOrder({ ...next, card: true });
         }
       } catch (failure) {
-        if (active) setError(failure.message);
+        if (active) {
+          setCardSession(null);
+          setError(failure.message);
+        }
       }
     }
     refreshCard();
@@ -220,6 +225,18 @@ export default function Kiosk() {
                 product below to pay by QR.
               </p>
             </div>
+            {cardSession && (
+              <div className="kiosk-warning" role="status">
+                {
+                  {
+                    detected: 'Card detected! Select your product using Button 1 or Button 2.',
+                    selected: 'Product selected. Remove your card and release the buttons.',
+                    cancelled: 'Session ended. Please scan your card again.',
+                    rejected: 'Purchase unsuccessful. Please check your card or ask an attendant.',
+                  }[cardSession]
+                }
+              </div>
+            )}
             <div className="kiosk-products">
               {catalog?.products?.map((product) => (
                 <article className="kiosk-product" key={product.id}>
@@ -232,7 +249,12 @@ export default function Kiosk() {
                   <strong>{money(product.price)}</strong>
                   <button
                     className="kiosk-primary"
-                    disabled={busy || catalog.busy || product.stock < 1}
+                    disabled={
+                      busy ||
+                      catalog.busy ||
+                      ['detected', 'selected'].includes(cardSession) ||
+                      product.stock < 1
+                    }
                     onClick={() => checkout(product.id)}
                   >
                     {busy ? 'Preparing…' : 'Pay via QR'}
