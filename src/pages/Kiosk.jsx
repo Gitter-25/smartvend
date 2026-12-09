@@ -233,6 +233,13 @@ export default function Kiosk() {
                     selected: 'Product selected. Remove your card and release the buttons.',
                     cancelled: 'Session ended. Please scan your card again.',
                     rejected: 'Purchase unsuccessful. Please check your card or ask an attendant.',
+                    insufficient_balance: 'Insufficient wallet balance. Please top up your wallet.',
+                    card_not_registered: 'Card not registered. Please contact the administrator.',
+                    card_unavailable: 'Card unavailable. Please contact the administrator.',
+                    wallet_unavailable: 'Wallet unavailable. Please contact the administrator.',
+                    out_of_stock: 'Product out of stock. Please select another product.',
+                    machine_busy: 'Machine busy. Please wait before trying again.',
+                    connection_unavailable: 'Connection unavailable. Please try again later.',
                   }[cardSession]
                 }
               </div>

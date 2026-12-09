@@ -498,14 +498,28 @@ export function createApp({ store, config, fetchImpl }) {
         return res.status(401).json({ error: 'Invalid device credentials' });
       }
       const stage = req.body.stage;
-      if (!['detected', 'selected', 'cancelled', 'rejected'].includes(stage)) {
+      if (
+        ![
+          'detected',
+          'selected',
+          'cancelled',
+          'rejected',
+          'insufficient_balance',
+          'card_not_registered',
+          'card_unavailable',
+          'wallet_unavailable',
+          'out_of_stock',
+          'machine_busy',
+          'connection_unavailable',
+        ].includes(stage)
+      ) {
         return res.status(400).json({ error: 'Invalid session stage' });
       }
       const now = Date.now();
       cardSession = {
         stage,
         updatedAt: now,
-        expiresAt: now + (['detected', 'selected'].includes(stage) ? 35000 : 5000),
+        expiresAt: now + (['detected', 'selected'].includes(stage) ? 35000 : 8000),
       };
       res.json({ ok: true });
     },
