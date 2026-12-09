@@ -119,7 +119,11 @@ export default function Machine() {
             <p>Offline timeout: {offlineTimeout / 1000} seconds</p>
             <p>Status updates automatically every 5 seconds.</p>
           </div>
-          <Button className="secondary" onClick={() => refresh()} disabled={busy || refreshing || demoMode}>
+          <Button
+            className="secondary"
+            onClick={() => refresh()}
+            disabled={busy || refreshing || demoMode}
+          >
             {refreshing ? 'Refreshing…' : 'Refresh status'}
           </Button>
         </div>
