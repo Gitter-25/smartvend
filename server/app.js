@@ -419,13 +419,8 @@ export function createApp({ store, config, fetchImpl }) {
          (j.state='Completed' AND j.resolution_note='Virtual dispensing completed; no physical item released'))
        ORDER BY j.updated_at DESC LIMIT 1`,
     );
-    if (
-      cardSession &&
-      (!row || Date.parse(row.updated_at) < cardSession.updatedAt)
-    ) {
-      return res.json(
-        Date.now() < cardSession.expiresAt ? { session: cardSession.stage } : null,
-      );
+    if (cardSession && (!row || Date.parse(row.updated_at) < cardSession.updatedAt)) {
+      return res.json(Date.now() < cardSession.expiresAt ? { session: cardSession.stage } : null);
     }
     if (!row || Date.now() - Date.parse(row.updated_at) > 30000) return res.json(null);
     res.json({

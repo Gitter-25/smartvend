@@ -227,12 +227,14 @@ export default function Kiosk() {
             </div>
             {cardSession && (
               <div className="kiosk-warning" role="status">
-                {{
-                  detected: 'Card detected! Select your product using Button 1 or Button 2.',
-                  selected: 'Product selected. Remove your card and release the buttons.',
-                  cancelled: 'Session ended. Please scan your card again.',
-                  rejected: 'Purchase unsuccessful. Please check your card or ask an attendant.',
-                }[cardSession]}
+                {
+                  {
+                    detected: 'Card detected! Select your product using Button 1 or Button 2.',
+                    selected: 'Product selected. Remove your card and release the buttons.',
+                    cancelled: 'Session ended. Please scan your card again.',
+                    rejected: 'Purchase unsuccessful. Please check your card or ask an attendant.',
+                  }[cardSession]
+                }
               </div>
             )}
             <div className="kiosk-products">
