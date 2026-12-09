@@ -143,6 +143,13 @@ export default function Kiosk() {
     refreshCatalog();
   }
 
+  // Return to the catalog after showing the completed RFID purchase.
+  useEffect(() => {
+    if (!order?.card || !terminalStates.includes(order.state)) return undefined;
+    const timer = setTimeout(reset, 5000);
+    return () => clearTimeout(timer);
+  }, [order?.requestId, order?.state]);
+
   const messages = {
     AwaitingPayment: 'Scan this QR code with your phone and complete the test payment.',
     Authorized: order?.virtual
@@ -187,6 +194,9 @@ export default function Kiosk() {
             {['Authorized', 'Dispensing'].includes(order.state) && (
               <div className="kiosk-spinner" aria-label="Waiting for machine" />
             )}
+            {order.card && terminalStates.includes(order.state) && (
+              <p>Returning to products automatically in a few seconds.</p>
+            )}
             <p className="kiosk-reference">Reference: {order.requestId}</p>
             {terminalStates.includes(order.state) && (
               <button className="kiosk-primary" onClick={reset}>
@@ -206,7 +216,8 @@ export default function Kiosk() {
               <p className="kiosk-eyebrow">WELCOME TO SMARTVEND</p>
               <h1>Choose your snack.</h1>
               <p>
-                Select a product to pay by QR, or use the prototype RFID reader and product buttons.
+                Scan your RFID card, then press the physical button for your product. Or select a
+                product below to pay by QR.
               </p>
             </div>
             <div className="kiosk-products">
@@ -215,7 +226,7 @@ export default function Kiosk() {
                   <div className="kiosk-product-art" aria-hidden="true">
                     0{product.id}
                   </div>
-                  <p className="kiosk-eyebrow">SLOT {product.id}</p>
+                  <p className="kiosk-eyebrow">PHYSICAL BUTTON {product.id}</p>
                   <h2>{product.name}</h2>
                   <p>{product.stock > 0 ? `${product.stock} available` : 'Out of stock'}</p>
                   <strong>{money(product.price)}</strong>
@@ -224,7 +235,7 @@ export default function Kiosk() {
                     disabled={busy || catalog.busy || product.stock < 1}
                     onClick={() => checkout(product.id)}
                   >
-                    {busy ? 'Preparing…' : 'Select product'}
+                    {busy ? 'Preparing…' : 'Pay via QR'}
                   </button>
                 </article>
               ))}
