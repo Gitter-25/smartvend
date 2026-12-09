@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, apiResult, demoMode } from '../lib/api';
 import { useData } from '../data/AppData';
 import PageHeading from '../components/PageHeading';
@@ -9,6 +9,22 @@ import StatusBadge from '../components/StatusBadge';
 // Show machine contact and allow explicit reconciliation of uncertain dispensing.
 export default function Machine() {
   const [seen, setSeen] = useState(null);
+  const [connectionStatus, setConnectionStatus] = useState('unknown');
+  const [contactAge, setContactAge] = useState(null);
+  const [offlineTimeout, setOfflineTimeout] = useState(90000);
+  const refreshInProgress = useRef(false);
+  const connectionLabels = {
+    online: 'Online',
+    offline: 'Offline',
+    not_connected: 'Not connected',
+    unknown: 'Unknown',
+  };
+  const connectionColors = {
+    online: '#16a34a',
+    offline: '#dc2626',
+    not_connected: '#64748b',
+    unknown: '#d97706',
+  };
   const [jobs, setJobs] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -16,24 +32,40 @@ export default function Machine() {
   const { loadData } = useData();
 
   // Read unresolved jobs; no timeout automatically refunds or repeats a dispense.
-  async function refresh() {
-    if (demoMode) {
+  async function refresh(automatic = false) {
+    if (demoMode || refreshInProgress.current) {
       return;
     }
-    setRefreshing(true);
+    refreshInProgress.current = true;
+    if (!automatic) {
+      setRefreshing(true);
+    }
     try {
       const data = await api('/machine');
       setSeen(data.last_seen);
       setJobs(data.jobs);
+      setConnectionStatus(data.connection_status ?? 'unknown');
+      setContactAge(data.contact_age_ms ?? null);
+      setOfflineTimeout(data.offline_timeout_ms ?? 90000);
       setError('');
     } catch (failure) {
+      setConnectionStatus('unknown');
+      setContactAge(null);
       setError(failure.message);
     } finally {
+      refreshInProgress.current = false;
       setRefreshing(false);
     }
   }
+
+  // Poll while this page is open, without overlapping status requests.
   useEffect(() => {
+    if (demoMode) {
+      return;
+    }
     refresh();
+    const interval = setInterval(() => refresh(true), 5000);
+    return () => clearInterval(interval);
   }, []);
 
   // Record the checked physical outcome and let the backend settle it once.
@@ -72,14 +104,33 @@ export default function Machine() {
           <div>
             <h3>Last device contact</h3>
             <p>{seen ? new Date(seen).toLocaleString() : 'No device contact recorded'}</p>
+            <p
+              style={{
+                color: connectionColors[connectionStatus] ?? connectionColors.unknown,
+                fontWeight: 600,
+              }}
+            >
+              {connectionLabels[connectionStatus] ?? 'Unknown'}
+            </p>
+            <p>
+              Time since last contact:{' '}
+              {contactAge === null ? 'Unavailable' : `${Math.floor(contactAge / 1000)} seconds`}
+            </p>
+            <p>Offline timeout: {offlineTimeout / 1000} seconds</p>
+            <p>Status updates automatically every 5 seconds.</p>
           </div>
-          <Button className="secondary" onClick={refresh} disabled={busy || refreshing || demoMode}>
+          <Button
+            className="secondary"
+            onClick={() => refresh()}
+            disabled={busy || refreshing || demoMode}
+          >
             {refreshing ? 'Refreshing…' : 'Refresh status'}
           </Button>
         </div>
         <p className="scope-note">
-          A contact timestamp can come from a software test request. It does not confirm that an
-          ESP32, motor, or sensor is connected. Physical hardware testing is still pending.
+          Connection status is based on recent authenticated device contact. Software test requests
+          can also update this status. RFID and button hardware testing has been completed.
+          Dispensing is currently simulated.
         </p>
         <p role="status">{error}</p>
       </section>

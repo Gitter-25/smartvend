@@ -247,6 +247,22 @@ export function createApp({ store, config, fetchImpl }) {
     res.json({ id: store.operation('admin_topup', req.body, req.admin.id) }),
   );
   app.get('/api/machine', admin, (_req, res) => {
+    const offlineTimeout = 90000;
+    const lastSeen = store.get('SELECT last_seen FROM machine WHERE id=1').last_seen;
+    const serverTime = Date.now();
+    const lastContact = Date.parse(lastSeen);
+    const contactAge =
+      lastSeen && Number.isFinite(lastContact) && lastContact <= serverTime
+        ? serverTime - lastContact
+        : null;
+    // Recent contact indicates connectivity, not physical hardware health.
+    const connectionStatus = !lastSeen
+      ? 'not_connected'
+      : contactAge === null
+        ? 'unknown'
+        : contactAge < offlineTimeout
+          ? 'online'
+          : 'offline';
     const jobs = store.all(
       `
         SELECT j.*,t.slot_id,t.product_name,t.amount_cents,t.payment_method
@@ -257,7 +273,10 @@ export function createApp({ store, config, fetchImpl }) {
       `,
     );
     res.json({
-      last_seen: store.get('SELECT last_seen FROM machine WHERE id=1').last_seen,
+      last_seen: lastSeen,
+      connection_status: connectionStatus,
+      contact_age_ms: contactAge,
+      offline_timeout_ms: offlineTimeout,
       jobs: jobs.map((j) => ({
         id: j.id,
         state: j.state,
