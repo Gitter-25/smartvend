@@ -73,7 +73,9 @@ export default function ChangePassword() {
             maxLength={128}
             required
           />
-          <p className="helper-text">You will need to sign in again after changing your password.</p>
+          <p className="helper-text">
+            You will need to sign in again after changing your password.
+          </p>
           <Button type="submit" disabled={busy}>
             {busy ? 'Changing…' : 'Change Password'}
           </Button>
