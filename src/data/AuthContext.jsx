@@ -39,6 +39,12 @@ export function AuthProvider({ children }) {
     setError('');
     setReady(true);
   }
+  // Change the password and clear the session revoked by the server.
+  async function changePassword(credentials) {
+    await api('/password', credentials);
+    setSession(null);
+    setError('Password changed successfully. Sign in with your new password.');
+  }
   // Revoke the saved server session before clearing the client state.
   async function signOut() {
     try {
@@ -51,7 +57,7 @@ export function AuthProvider({ children }) {
   }
   return (
     <AuthContext.Provider
-      value={{ session, ready, admin: !!session, error, demoMode, signIn, signOut }}
+      value={{ session, ready, admin: !!session, error, demoMode, signIn, signOut, changePassword }}
     >
       {children}
     </AuthContext.Provider>
