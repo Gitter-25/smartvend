@@ -36,6 +36,12 @@ export default function AppLayout() {
               {label}
             </NavLink>
           ))}
+          {!auth.demoMode && (
+            <NavLink to="/change-password">
+              <Icon name="shield" />
+              Change Password
+            </NavLink>
+          )}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-project">
